@@ -1,0 +1,9 @@
+[workspace]
+members = ["crates/cosmos", "crates/pantheond"]
+resolver = "2"
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = "thin"
+codegen-units = 4
