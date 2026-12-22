@@ -1,6 +1,6 @@
 # Levels
 
-Five chapters of six levels. Each chapter teaches one part of how the world works. Numbers are starting points for `npm run balance`, not final values.
+Five chapters of six levels. Each chapter teaches one part of how the world works. Numbers are starting points for `cargo run --example balance` (to be written), not final values.
 
 ## Chapter 1: Alive (bodies and food)
 

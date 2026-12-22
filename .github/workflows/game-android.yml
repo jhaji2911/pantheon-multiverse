@@ -89,10 +89,16 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER=dev
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=devdev
           G=~/godot/Godot_v$GODOT-stable_linux.x86_64
-          "$G" --headless --import
-          "$G" --headless --export-release Android ../build/multiverse.apk
-          test -s ../build/multiverse.apk
-          unzip -l ../build/multiverse.apk | grep libbridge.so
+          "$ANDROID_HOME/platform-tools/adb" start-server || true
+          # The headless editor can crash while closing, after its work is done, so check the APK instead of the exit code.
+          "$G" --headless --import || echo "::warning::Godot import exited with $?"
+          "$G" --headless --export-release Android ../build/multiverse.apk || echo "::warning::Godot export exited with $?"
+          APK=../build/multiverse.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose $APK
+          "$BT/aapt2" dump badging $APK | grep -E "^package|targetSdk|minSdk|native-code"
+          unzip -l $APK | grep -E "libbridge.so|libgodot_android.so"
+          "$BT/zipalign" -c -P 16 4 $APK && echo "16 KB page alignment ok"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -19,7 +19,7 @@ Work top to bottom. A milestone is finished when its "done" line is true.
 - [ ] Level loader, conditions, win and lose screens, stars
 - [ ] Will, costs and earning it back
 - [ ] Chapter 1, all six levels, with teaching built in
-- [ ] `npm run balance`
+- [ ] `cargo run --example balance` (to be written)
 - [ ] Sound and haptics
 - [ ] Local saves
 
