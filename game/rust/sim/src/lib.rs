@@ -2,6 +2,7 @@
 //!
 //! Deterministic: the same seed and the same inputs give the same world, step for step.
 
+pub mod multiverse;
 pub mod noise;
 pub mod terrain;
 
@@ -74,6 +75,8 @@ pub enum Event {
     Died { id: u32, kind: u8, cause: Cause, x: f32, y: f32, you: bool },
     Born { id: u32, kind: u8 },
     Extinct { kind: u8 },
+    /// The body you are in ate: a mouthful of plants, or a whole creature.
+    Ate { prey: bool },
 }
 
 /// What the player asks of the body they are in.
@@ -91,6 +94,8 @@ pub struct World {
     pub events: Vec<Event>,
     /// Lifts every population ceiling. 1 is normal, the stress test uses more.
     pub crowd: f32,
+    /// Energy from plants since you last noticed eating.
+    fed: f32,
     rng: Rng, next_id: u32, grid: Grid,
 }
 
@@ -148,7 +153,7 @@ impl World {
         let plants = (0..terrain.cells * terrain.cells).map(|q| 0.35 + 0.5 * hash(q as i32, seed, 1, 1)).collect();
         let mut w = World {
             seed, scale, laws, terrain, plants, creatures: vec![], counts: [0; SPECIES], sick: 0, deaths: [0; 5],
-            time: 0.0, season: 0.0, sun: 1.0, rain: 0.0, tick: 0, events: vec![], crowd: 1.0,
+            time: 0.0, season: 0.0, sun: 1.0, rain: 0.0, tick: 0, events: vec![], crowd: 1.0, fed: 0.0,
             rng: Rng::new(rng_seed), next_id: 1, grid: Grid::default(),
         };
         for s in 0..SPECIES { w.scatter(s, KINDS[s].start * scale * scale); }
@@ -191,6 +196,25 @@ impl World {
             if self.terrain.at(a, b) > SEA { return Some((a, b)); }
         }
         None
+    }
+
+    pub fn count_again(&mut self) { self.recount(); }
+
+    /// A traveller from another universe, landing near a point.
+    pub fn arrive(&mut self, c: &Creature, x: f32, y: f32) {
+        let (x, y) = if c.you { (x, y) } else { self.land_near(x, y, 120.0).unwrap_or((x, y)) };
+        self.spawn(c.kind as usize, x, y, c.energy.max(60.0), c.age.min(30.0), c.genes, c.generation);
+        let n = self.creatures.last_mut().unwrap();
+        (n.you, n.sick, n.immune) = (c.you, c.sick, c.immune);
+    }
+
+    /// 0 when nothing near can eat you, rising to 1 as a hunter reaches you.
+    pub fn danger(&self) -> f32 {
+        let Some(me) = self.you() else { return 0.0 };
+        let size = self.size();
+        self.creatures.iter().filter(|o| self.can_eat(o, me)).map(|o| {
+            1.0 - libm::sqrtf(wrap(o.x - me.x, size).powi(2) + wrap(o.y - me.y, size).powi(2)) / 170.0
+        }).fold(0.0, f32::max)
     }
 
     fn recount(&mut self) {
@@ -373,7 +397,14 @@ impl World {
             let cell = terrain.cell(c.x, c.y);
             if matches!(kd.diet, Diet::Plants | Diet::Both) && c.energy < 100.0 {
                 let bite = self.plants[cell].min(0.34 * DT * (r / 11.0 + 0.4) / 1.4);
-                if bite > 0.0005 { self.plants[cell] -= bite; c.energy += bite * 62.0; }
+                if bite > 0.0005 { 
+                    self.plants[cell] -= bite;
+                    c.energy += bite * 62.0;
+                    if you {
+                        self.fed += bite * 62.0;
+                        if self.fed > 5.0 { self.fed = 0.0; self.events.push(Event::Ate { prey: false }); }
+                    }
+                }
             }
             if kd.diet == Diet::Light {
                 c.energy += 4.4 * sunny * (1.25 - off * off * 2.2).clamp(0.0, 1.0) * if wet { 0.3 } else { 1.0 } * (1.0 - self.counts[kind] as f32 / (110.0 * area)) * DT;
@@ -395,6 +426,7 @@ impl World {
                     self.creatures[j].dead = Some(Cause::Eaten);
                     let c = &mut self.creatures[i];
                     c.energy = (c.energy + 30.0 + b * 1.6).min(110.0);
+                    if you { self.events.push(Event::Ate { prey: true }); }
                 }
             }
 

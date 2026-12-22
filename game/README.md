@@ -2,7 +2,7 @@
 
 A level-based game built from the simulator in `../simulator`, for Android, iOS, macOS and Windows.
 
-**Status:** milestone 1. The living world runs natively in Godot with a Rust simulation. No levels yet. The web prototype is live at https://jhaji2911.github.io/pantheon-multiverse/
+**Status:** milestone 2. The living world and the multiverse run natively in Godot with a Rust simulation, with sound and haptics. No levels yet. The web prototype is live at https://jhaji2911.github.io/pantheon-multiverse/
 
 | Doc | What it settles |
 | --- | --- |

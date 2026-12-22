@@ -6,6 +6,7 @@ uniform sampler2D land : repeat_enable, filter_linear_mipmap;
 uniform float world_size = 2560.0;
 uniform float heat = 1.0;
 uniform float texel = 0.001;
+uniform mat3 alien = mat3(1.0);
 varying vec2 at;
 
 const float SEA = 0.44;
@@ -36,6 +37,7 @@ void fragment() {
 		c = mix(c, vec3(0.94, 0.96, 0.98), clamp((0.64 - t) * 6.0 + (w - 0.5) * 0.6, 0.0, 0.96));
 		c *= 1.0 + clamp((v - texture(land, at - vec2(texel)).r) * 22.0, -0.3, 0.25);
 	}
+	c = clamp(alien * c, 0.0, 1.0);
 	ALBEDO = c * c;
 	ROUGHNESS = 1.0;
 }

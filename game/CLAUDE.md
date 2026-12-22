@@ -9,6 +9,8 @@ Level-based ecosystem game for Android, iOS, macOS and Windows. Read `docs/06-ro
 - Game rules live in `rust/sim`. It never depends on Godot, the clock, files or the network.
 - No randomness in `sim` except the world's own `Rng`, and no `f32` trig methods: use `libm` so every platform agrees.
 - `rust/bridge` only translates. If you are writing a rule there, it belongs in `sim`.
+- `rust/sim/src/multiverse.rs` is the multiverse. Building land takes tens of milliseconds, so always do it off the main thread.
+- New sounds go in `tools/make_audio.py`, new moments in `godot/scripts/feel.gd`. Every sound needs to respect the Sound switch, every buzz the Haptics switch.
 - `ground.gdshader` and `sim::terrain::paint` draw the same biomes. Change them together.
 - Levels are data, not code. A new level should not need a new `if`.
 - The game is fully playable offline. The network only syncs.
@@ -29,6 +31,7 @@ Godot 4.7.2 and a stable Rust toolchain.
 ```sh
 cd game/rust && cargo test --release                       # sim rules and determinism
 cargo run --release --example bench                        # step time as worlds fill
+python3 ../tools/make_audio.py                             # remake the sounds (numpy, ffmpeg)
 cargo build --release && cp target/release/libbridge.so ../godot/bin/   # .dll or .dylib elsewhere
 godot --path ../godot                                      # play
 godot --path ../godot -- --shots                           # drive by touch, save pictures to user://

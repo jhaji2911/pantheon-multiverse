@@ -5,6 +5,7 @@ render_mode specular_disabled;
 // UV.x says which limb a vertex belongs to, UV.y where that limb is in its cycle, UV2 where it joins the body.
 // Anything closer than this is cut away, so trees never hide the body you are in.
 uniform float near_cut = 0.0;
+uniform mat3 alien = mat3(1.0);
 varying vec3 tint;
 
 mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(vec2(c, s), vec2(-s, c)); }
@@ -23,7 +24,7 @@ void vertex() {
 	} else if (limb == 5) { // stem or trunk, swaying more with height
 		VERTEX.x += sin(world_time * 1.1 + INSTANCE_CUSTOM.x) * 0.03 * VERTEX.y * VERTEX.y;
 	}
-	tint = COLOR.rgb;
+	tint = clamp(alien * COLOR.rgb, 0.0, 2.0);
 	if (!IN_SHADOW_PASS) POSITION = PROJECTION_MATRIX * bend(MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 }
 

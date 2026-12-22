@@ -38,6 +38,21 @@ Next to arrive: `rust/sim/src/level.rs` for conditions, and `levels/` for level 
 - The renderer is Godot's Compatibility mode (OpenGL ES 3), which suits the widest range of phones.
 - The sim steps 30 times a second. Drawing blends between steps, so it is smooth at any frame rate.
 
+## The multiverse
+
+`sim::multiverse` holds it. A place is three whole numbers. Its hash fixes the name, laws, land and colours, so an endless multiverse needs no storage. `Laws::of` uses smooth noise, so neighbours are alike.
+
+- Opening a universe builds it on another thread, then `wake` adds it.
+- Up to six stay awake. The one you are in steps at full speed, the others take turns. The one left longest ago is dropped when a seventh opens.
+- `shift` moves your body and up to eight nearby kin. `split` copies a universe, and both copies go on.
+- Awake universes are lost when the app closes. Saving comes with local saves in milestone 2.
+
+## Sound and touch
+
+- `tools/make_audio.py` makes every sound from maths, so there is nothing to license. Loops are built in a circle and join without a click.
+- `scripts/feel.gd` plays them. Loops follow the world: sun, rain, nearby water, how much is alive. Gravity shifts the pitch.
+- Haptics share the same file, so each event has one sound and one buzz. The heartbeat follows `World::danger`.
+
 ## Measured
 
 On the cloud build machine, one core, release build:

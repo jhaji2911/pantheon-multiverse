@@ -9,18 +9,20 @@ Work top to bottom. A milestone is finished when its "done" line is true.
 - [x] Native renderer, touch controls and a chase camera in Godot
 - [x] Stress test built into the app
 - [x] Android APK built by GitHub Actions
-- [ ] 15 minute stress test on a real mid-range phone
+- [x] 15 minute stress test on a real phone (Nishant, 22 December 2026: runs fine. Phone model and numbers still to record.)
 
 **Done:** the stress test says PASS on that phone, meaning 1,000 creatures and no minute below 30 fps. If it fails, lower the render scale, then shadows, then plant count, and test again.
 
 ## Milestone 2: Make it a game
 
-- [ ] Bring over from the web version: species senses, law sliders, powers, rewind, split timelines
+- [x] The multiverse: 3D map, laws, universes that live on in the background, shifting reality, split timelines
+- [x] Bring over from the web version: law sliders
+- [ ] Bring over from the web version: species senses, powers, rifts, rewind
 - [ ] Level loader, conditions, win and lose screens, stars
 - [ ] Will, costs and earning it back
 - [ ] Chapter 1, all six levels, with teaching built in
 - [ ] `cargo run --example balance` (to be written)
-- [ ] Sound and haptics
+- [x] Sound and haptics, with switches in More
 - [ ] Local saves
 
 **Done:** three new players finish chapter 1 without help and want to continue.

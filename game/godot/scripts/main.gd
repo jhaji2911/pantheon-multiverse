@@ -1,4 +1,4 @@
-## Milestone 1: one living world, drawn natively, with touch controls and a stress test.
+## The world you are in: camera, light, touch and travel between universes.
 extends Node3D
 
 const STEP := 1.0 / 30.0
@@ -40,39 +40,54 @@ var plant_mat := ShaderMaterial.new()
 var water := MeshInstance3D.new()
 var ring := MeshInstance3D.new()
 var chunks: Array[MeshInstance3D] = []
+var index := PackedInt32Array()
 var beasts: Array[MultiMesh] = []
 var plants: Array[MultiMesh] = []
+var waiting: Array[Vector3i] = [] # universes to wake quietly after launch
 var next_plant := 0
 var plant_wait := 0.0
+var stage := Node3D.new() # everything that belongs to the world, hidden while the map is open
+var map: Cosmos
+var feel: Feel
+var on_map := false
+var going := false
+var surge := 0.0 # extra bending of space while crossing between universes
+var beat := 0.0
+var alien := Basis.IDENTITY
 var hud: Hud
 var bench: Bench
 
 func _ready() -> void:
 	world = SimWorld.new()
-	world.create(0, 0, 0, SCALE, 1)
-	world.step(60, false, 0.0)
+	world.create(Vector3i.ZERO, SCALE)
+	for p: Vector3i in [Vector3i(1, 0, 0), Vector3i(-1, 1, 0), Vector3i(0, -1, 0)]: waiting.append(p)
+	add_child(stage)
 	size = world.size()
 	at = Vector2(size, size) * 0.5
 	_make_sky()
 	_make_ground()
 	_make_life()
+	_arrive()
+	feel = Feel.new(self)
+	add_child(feel)
+	map = Cosmos.new(self)
+	add_child(map)
 	hud = Hud.new()
 	add_child(hud)
 	bench = Bench.new(self)
 	add_child(bench)
 	hud.build(self)
-	for i in 4: _plant(i)
 	if OS.get_cmdline_user_args().has("--shots"): add_child(load("res://scripts/shots.gd").new(self))
 
 func _make_sky() -> void:
 	camera.near = 1.0
 	camera.far = 4000.0
-	add_child(camera)
+	stage.add_child(camera)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_bias = 0.3
 	sun.shadow_normal_bias = 2.0
-	add_child(sun)
+	stage.add_child(sun)
 	sky.shader = load("res://shaders/sky.gdshader")
 	var s := Sky.new()
 	s.sky_material = sky
@@ -90,13 +105,8 @@ func _make_sky() -> void:
 
 func _make_ground() -> void:
 	ground_mat.shader = load("res://shaders/ground.gdshader")
-	var img := world.land_image()
-	img.generate_mipmaps()
-	ground_mat.set_shader_parameter("land", ImageTexture.create_from_image(img))
 	ground_mat.set_shader_parameter("world_size", size)
-	ground_mat.set_shader_parameter("texel", 1.0 / img.get_width())
 	var row := CHUNK_QUADS + 1
-	var index := PackedInt32Array()
 	for j in CHUNK_QUADS:
 		for i in CHUNK_QUADS:
 			var a := j * row + i
@@ -104,21 +114,14 @@ func _make_ground() -> void:
 	var side := world.ground_samples() / CHUNK_QUADS
 	for cj in side:
 		for ci in side:
-			var both := world.ground_chunk(ci, cj, CHUNK_QUADS)
-			var arrays := []
-			arrays.resize(Mesh.ARRAY_MAX)
-			arrays[Mesh.ARRAY_VERTEX] = both.slice(0, row * row)
-			arrays[Mesh.ARRAY_NORMAL] = both.slice(row * row)
-			arrays[Mesh.ARRAY_INDEX] = index
-			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			mesh.surface_set_material(0, ground_mat)
 			var m := MeshInstance3D.new()
-			m.mesh = mesh
+			m.mesh = ArrayMesh.new()
+			m.material_override = ground_mat
 			m.extra_cull_margin = 120.0
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			m.set_meta("corner", Vector2(ci, cj) * size / side)
-			add_child(m)
+			m.set_meta("cell", Vector2i(ci, cj))
+			stage.add_child(m)
 			chunks.append(m)
 	water_mat.shader = load("res://shaders/water.gdshader")
 	var plane := PlaneMesh.new()
@@ -128,7 +131,44 @@ func _make_ground() -> void:
 	plane.material = water_mat
 	water.mesh = plane
 	water.extra_cull_margin = 2000.0
-	add_child(water)
+	stage.add_child(water)
+
+## Fit the ground to the land of this universe.
+func _shape_ground() -> void:
+	var img := world.land_image()
+	img.generate_mipmaps()
+	ground_mat.set_shader_parameter("land", ImageTexture.create_from_image(img))
+	ground_mat.set_shader_parameter("texel", 1.0 / img.get_width())
+	var verts := (CHUNK_QUADS + 1) * (CHUNK_QUADS + 1)
+	for m in chunks:
+		var cell: Vector2i = m.get_meta("cell")
+		var both := world.ground_chunk(cell.x, cell.y, CHUNK_QUADS)
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = both.slice(0, verts)
+		arrays[Mesh.ARRAY_NORMAL] = both.slice(verts)
+		arrays[Mesh.ARRAY_INDEX] = index
+		var mesh: ArrayMesh = m.mesh
+		mesh.clear_surfaces()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+## Take on the look of the universe we are now in.
+func _arrive() -> void:
+	_shape_ground()
+	var a := world.hue()
+	var c := cos(a)
+	var s := sin(a)
+	alien = Basis(Vector3(0.213 + c * 0.787 - s * 0.213, 0.213 - c * 0.213 + s * 0.143, 0.213 - c * 0.213 - s * 0.787),
+		Vector3(0.715 - c * 0.715 - s * 0.715, 0.715 + c * 0.285 + s * 0.14, 0.715 - c * 0.715 + s * 0.715),
+		Vector3(0.072 - c * 0.072 + s * 0.928, 0.072 - c * 0.072 - s * 0.283, 0.072 + c * 0.928 + s * 0.072))
+	ground_mat.set_shader_parameter("alien", alien)
+	plant_mat.set_shader_parameter("alien", alien)
+	you = world.you(1.0)
+	for i in 4: _plant(i)
+
+func _turned(c: Color) -> Color:
+	var v := alien * Vector3(c.r, c.g, c.b)
+	return Color(clampf(v.x, 0, 1), clampf(v.y, 0, 1), clampf(v.z, 0, 1))
 
 func _make_life() -> void:
 	var mat := ShaderMaterial.new()
@@ -144,7 +184,7 @@ func _make_life() -> void:
 	torus.material = white
 	ring.mesh = torus
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ring)
+	stage.add_child(ring)
 
 func _many(mesh: Mesh, room: int) -> MultiMesh:
 	var mm := MultiMesh.new()
@@ -157,11 +197,16 @@ func _many(mesh: Mesh, room: int) -> MultiMesh:
 	mm.custom_aabb = AABB(Vector3(-1e5, -1e4, -1e5), Vector3(2e5, 2e4, 2e5))
 	var m := MultiMeshInstance3D.new()
 	m.multimesh = mm
-	add_child(m)
+	stage.add_child(m)
 	return mm
 
 func _process(delta: float) -> void:
 	clock += minf(delta, 0.05)
+	RenderingServer.global_shader_parameter_set("world_time", clock)
+	_wake_quietly()
+	if on_map:
+		if speed > 0.0: world.drift(2)
+		return
 	owed += delta * speed
 	if steering and not you.is_empty(): _aim()
 	var steps := mini(int(owed / STEP), 12)
@@ -172,6 +217,9 @@ func _process(delta: float) -> void:
 	var had := not you.is_empty()
 	you = world.you(t)
 	if had and you.is_empty(): _lost_body()
+	if world.land_changed(): _arrive()
+	for f in world.take_feel(): feel.happen(f)
+	_heartbeat(delta)
 	_move_camera(delta)
 	_light()
 	for k in 5:
@@ -227,7 +275,7 @@ func _move_camera(delta: float) -> void:
 		RenderingServer.global_shader_parameter_set("bend_focus", dist)
 	camera.v_offset = -dist * 0.12 if me and not eye_view else 0.0
 	plant_mat.set_shader_parameter("near_cut", dist * 0.86 if me and not eye_view else 14.0)
-	RenderingServer.global_shader_parameter_set("world_time", clock)
+	RenderingServer.global_shader_parameter_set("bend_warp", world.law("warp") + surge)
 	var reach := dist * 0.85 + 640.0
 	env.fog_depth_begin = reach * 0.42
 	env.fog_depth_end = reach
@@ -257,6 +305,8 @@ func _light() -> void:
 	env.ambient_light_energy = 1.15 + day * 0.25
 	var top := Color("070c22").lerp(Color("3f86cc"), day).lerp(Color("6d7c8a"), wet * 0.6 * day)
 	var low := Color("1a2347").lerp(Color("c6dfec"), day).lerp(Color("ff9d6b"), dusk * 0.6).lerp(Color("a5b0b8"), wet * 0.6 * day)
+	top = _turned(top)
+	low = _turned(low)
 	sky.set_shader_parameter("top", top)
 	sky.set_shader_parameter("low", low)
 	sky.set_shader_parameter("sun_dir", dir)
@@ -267,7 +317,7 @@ func _light() -> void:
 	ground_mat.set_shader_parameter("heat", heat)
 	var ice := heat < 0.57
 	var lava := heat > 1.57
-	water_mat.set_shader_parameter("tone", Color("c8401a") if lava else Color("d8ecf6") if ice else Color("2c7ca6"))
+	water_mat.set_shader_parameter("tone", Color("c8401a") if lava else Color("d8ecf6") if ice else _turned(Color("2c7ca6")))
 	water_mat.set_shader_parameter("alpha", 0.95 if lava else 0.9 if ice else 0.7)
 	water_mat.set_shader_parameter("glow", 0.8 if lava else 0.0)
 	water_mat.set_shader_parameter("flow", 0.0 if ice else 1.0)
@@ -284,9 +334,12 @@ func _enter(id: int) -> void:
 		you = world.you(1.0)
 		tilt = 0.0
 		want_dist = 300.0
+		feel.enter_body(int(you[1]))
 		hud.body_changed()
 
 func leave() -> void:
+	feel.play("leave")
+	feel.buzz(20)
 	world.leave()
 	you = PackedFloat32Array()
 	steering = false
@@ -301,9 +354,102 @@ func _lost_body() -> void:
 	want_dist = 420.0
 	hud.body_changed()
 
+## A pulse that quickens as a hunter closes in, or as you starve.
+func _heartbeat(delta: float) -> void:
+	if you.is_empty() or speed == 0.0: return
+	var fear := maxf(world.danger(), clampf((28.0 - you[7]) / 28.0, 0.0, 1.0) * 0.6)
+	beat -= delta
+	if fear > 0.12 and beat <= 0.0:
+		feel.heart(fear)
+		beat = lerpf(1.25, 0.45, fear)
+
+# Travel between universes.
+
+func _wake_quietly() -> void:
+	if waiting.is_empty() or going: return
+	if world.begin_open(waiting[0]) or world.is_open(waiting[0]): waiting.pop_front()
+
+func open_map() -> void:
+	if going: return
+	if not you.is_empty(): leave()
+	on_map = true
+	stage.visible = false
+	map.open(world.place())
+	hud.mode_changed()
+
+func close_map() -> void:
+	on_map = false
+	map.close()
+	stage.visible = true
+	camera.make_current()
+	hud.mode_changed()
+
+## Fly into a planet and wake up in its world.
+func enter_place(place: Vector3i, branch := 0) -> void:
+	if going: return
+	going = true
+	waiting.clear()
+	if branch == 0: world.begin_open(place)
+	feel.play("shift", -4.0)
+	feel.rise(1.2)
+	if on_map: await map.dive(place)
+	while branch == 0 and not world.is_open(place): await get_tree().process_frame
+	await hud.fade(1.0, 0.25)
+	if world.enter(place, branch):
+		at = Vector2(size, size) * 0.5
+		you = PackedFloat32Array()
+		_arrive()
+	close_map()
+	dist = 900.0
+	want_dist = 420.0
+	feel.buzz(45, 0.8)
+	going = false
+	hud.arrived()
+	hud.fade(0.0, 0.6)
+
+## Slip into a nearby universe without leaving your body. Kin beside you come too.
+func shift_reality() -> void:
+	if going or you.is_empty(): return
+	going = true
+	waiting.clear()
+	var here := world.place()
+	var step: Vector3i = [Vector3i(2, 0, 0), Vector3i(-2, 0, 0), Vector3i(0, 2, 0), Vector3i(0, -2, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)].pick_random()
+	var there := here + step
+	world.begin_open(there)
+	feel.play("shift")
+	feel.rise(2.2)
+	var t := 0.0
+	while t < 2.2 or not world.is_open(there):
+		t += get_process_delta_time()
+		surge = pow(minf(t / 2.2, 1.0), 2.0) * 2.4
+		hud.veil.color.a = clampf((t - 1.7) / 0.5, 0.0, 1.0)
+		await get_tree().process_frame
+	var kin := world.shift(there)
+	surge = 0.0
+	going = false
+	feel.buzz(120, 1.0)
+	if kin >= 0:
+		_arrive()
+		if not you.is_empty(): at = Vector2(you[2], you[3])
+		hud.arrived()
+		hud.say("You wake in %s%s. %s" % [world.title(), " with %d of your kin" % kin if kin else "", world.place_story(there)])
+	else:
+		hud.say("Your body did not survive the crossing")
+	hud.fade(0.0, 0.8)
+
+func split_timeline() -> void:
+	world.split()
+	feel.play("split")
+	feel.buzz(30)
+	hud.arrived()
+	hud.say("Two futures now run from here. Change something, then compare.")
+
 # Touch. The mouse arrives here as a touch too.
 
 func _unhandled_input(e: InputEvent) -> void:
+	if on_map:
+		map.touch(e)
+		return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			fingers[e.index] = e.position
