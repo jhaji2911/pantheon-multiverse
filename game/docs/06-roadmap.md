@@ -8,7 +8,7 @@ Work top to bottom. A milestone is finished when its "done" line is true.
 - [x] Spatial grid for neighbour search
 - [x] Native renderer, touch controls and a chase camera in Godot
 - [x] Stress test built into the app
-- [ ] Android APK built by GitHub Actions
+- [x] Android APK built by GitHub Actions
 - [ ] 15 minute stress test on a real mid-range phone
 
 **Done:** the stress test says PASS on that phone, meaning 1,000 creatures and no minute below 30 fps. If it fails, lower the render scale, then shadows, then plant count, and test again.
