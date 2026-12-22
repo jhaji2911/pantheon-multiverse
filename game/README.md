@@ -2,13 +2,13 @@
 
 A level-based game built from the simulator in `../simulator`, for Android, iOS, macOS and Windows.
 
-**Status:** planning. No game code yet. The playable prototype is live at https://jhaji2911.github.io/pantheon-multiverse/
+**Status:** milestone 1. The living world runs natively in Godot with a Rust simulation. No levels yet. The web prototype is live at https://jhaji2911.github.io/pantheon-multiverse/
 
 | Doc | What it settles |
 | --- | --- |
 | [Game design](docs/01-game-design.md) | What the player does, and how it feels real |
 | [Levels](docs/02-levels.md) | 5 chapters, 30 levels, win conditions, data format |
-| [Architecture](docs/03-architecture.md) | One codebase, four platforms |
+| [Architecture](docs/03-architecture.md) | Godot for drawing, Rust for the living world |
 | [Backend](docs/04-backend.md) | Supabase: sign-in, saves, leaderboards |
 | [Release](docs/05-release.md) | Play Store first, then the others |
 | [Roadmap](docs/06-roadmap.md) | Milestones, what "done" means, open decisions |

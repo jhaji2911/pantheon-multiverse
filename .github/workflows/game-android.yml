@@ -1,0 +1,101 @@
+name: Game Android build
+
+on:
+  push:
+    branches: [game]
+    paths: ["game/rust/**", "game/godot/**", ".github/workflows/game-android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: game-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT: 4.7.2
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            game/rust/target
+          key: rust-${{ hashFiles('game/rust/Cargo.lock') }}
+
+      - name: Test the simulation
+        working-directory: game/rust
+        run: cargo test --release -p sim
+
+      - name: Build the Rust library
+        working-directory: game/rust
+        run: |
+          rustup target add aarch64-linux-android
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK/aarch64-linux-android24-clang"
+          export CC_aarch64_linux_android="$NDK/aarch64-linux-android24-clang"
+          export RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
+          cargo build --release -p bridge --target aarch64-linux-android
+          unset RUSTFLAGS
+          cargo build --release -p bridge
+          mkdir -p ../godot/bin/android
+          cp target/aarch64-linux-android/release/libbridge.so ../godot/bin/android/
+          cp target/release/libbridge.so ../godot/bin/
+
+      - uses: actions/cache@v4
+        id: godot
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT }}
+
+      - name: Get Godot
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT-stable/Godot_v$GODOT-stable"
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/$GODOT.stable
+          curl -fsSL -o g.zip "${base}_linux.x86_64.zip" && unzip -q g.zip -d ~/godot
+          curl -fsSL -o t.tpz "${base}_export_templates.tpz" && unzip -q t.tpz "templates/android*" "templates/version.txt" -d t
+          mv t/templates/* ~/.local/share/godot/export_templates/$GODOT.stable/
+          rm -f g.zip t.tpz
+
+      - name: Export the APK
+        working-directory: game/godot
+        run: |
+          # A throwaway key. Store builds will use a real one kept in repository secrets.
+          keytool -genkeypair -keyalg RSA -keysize 2048 -validity 3650 -alias dev -dname "CN=Multiverse dev" \
+            -keystore "$RUNNER_TEMP/dev.keystore" -storepass devdev -keypass devdev
+          mkdir -p ~/.config/godot ../build
+          cat > ~/.config/godot/editor_settings-4.7.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          EOF
+          sed -i 's/^ *//' ~/.config/godot/editor_settings-4.7.tres
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/dev.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER=dev
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=devdev
+          G=~/godot/Godot_v$GODOT-stable_linux.x86_64
+          "$G" --headless --import
+          "$G" --headless --export-release Android ../build/multiverse.apk
+          test -s ../build/multiverse.apk
+          unzip -l ../build/multiverse.apk | grep libbridge.so
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multiverse-android
+          path: game/build/multiverse.apk
+          retention-days: 30

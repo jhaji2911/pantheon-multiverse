@@ -2,48 +2,57 @@
 
 ## Decision
 
-One TypeScript and Three.js game, wrapped by **Capacitor** for Android and iOS and by **Tauri 2** for macOS and Windows.
+**Godot 4.7 draws the game. Rust runs the living world.** One project exports to Android, iOS, macOS and Windows.
 
 | Option | For | Against |
 | --- | --- | --- |
-| **Web core + Capacitor + Tauri** (chosen) | Reuses the working prototype, one codebase, web demo stays free | WebView graphics are slower than native |
-| Godot 4 | Native speed, exports to all four | Full rewrite of the sim, renderer and interface |
-| Unity | Most mature mobile tooling | Full rewrite, licence terms to follow |
-| Tauri 2 for all four | One wrapper, Rust | Fewer ready-made mobile plugins for purchases and sign-in |
+| **Godot + Rust sim** (chosen) | Native graphics, free with no royalties, sim can also run on a server | Rust bindings call their mobile support experimental |
+| Web core in Capacitor | Reuses the prototype | Runs inside a WebView, which limits a 3D world with many creatures |
+| Unity | Most mature mobile tooling | C#, licence terms, larger builds |
 
-**The risk is speed on cheap Android phones.** Milestone 1 tests it before anything else is built. If the target below is missed after tuning, switch to Godot 4 while the cost is still small. The sim, level data and backend design all carry over.
-
-Target: 30 fps steady on a mid-range Android phone with 250 creatures, and no thermal slowdown in 15 minutes.
+Decided 22 December 2026, replacing Capacitor and Tauri. If the bindings fail on a phone, keep `sim` as it is and replace only `bridge` with a small C++ GDExtension.
 
 ## Layout
 
 ```
 game/
-  src/
-    sim/        pure simulation, runs in Node, seeded
-    levels/     level JSON, loader, win and lose checks
-    render/     Three.js scene, creatures, terrain, quality tiers
-    ui/         menus, HUD, level select, results
-    input/      touch, mouse, keyboard
-    platform/   storage, haptics, sign-in, purchases (one interface, per-platform code)
-    sync/       Supabase client and offline queue
-  android/      Capacitor project
-  ios/          Capacitor project
-  src-tauri/    desktop shell
+  rust/
+    sim/        the living world: no engine, no clock, no I/O
+    bridge/     hands the sim to Godot and fills draw buffers
+  godot/
+    main.tscn
+    scripts/    main (camera, light, touch), hud, shapes (meshes), bench (stress test)
+    shaders/    ground, life (creatures and plants), water, sky, bend (curved space)
+    bin/        built libraries, not in git
   supabase/     migrations
   docs/
 ```
 
-## Porting the prototype
+Next to arrive: `rust/sim/src/level.rs` for conditions, and `levels/` for level JSON.
 
-1. Move the block between `/*SIM*/` and `/*END*/` into `src/sim`, typed.
-2. Replace every `Math.random()` there with a seeded generator held on the world. This gives fair levels and replays.
-3. Replace the O(n^2) neighbour search with a spatial grid.
-4. Run the sim in a Web Worker so slow frames do not slow the world.
-5. Split `make3D()` into terrain, flora, creatures, sky and effects.
-6. Bundle Three.js and the font. Nothing loads from a CDN, so the game works offline.
+## How drawing stays cheap
 
-The prototype uses Three.js 0.147 and its older colour handling. Port on 0.147 first, then upgrade as its own change, because lighting and colours will shift.
+- Each species is one MultiMesh. Rust writes every transform into one buffer a frame, so 1,000 creatures cost about five draw calls plus shadows.
+- Legs, wings and tails move in the vertex shader. There are no skeletons.
+- The ground shader works out biomes from height, rainfall and temperature, so seasons cost nothing on the processor.
+- The renderer is Godot's Compatibility mode (OpenGL ES 3), which suits the widest range of phones.
+- The sim steps 30 times a second. Drawing blends between steps, so it is smooth at any frame rate.
+
+## Measured
+
+On the cloud build machine, one core, release build:
+
+| World | Creatures | One sim step |
+| --- | --- | --- |
+| Normal size | about 260 | 0.09 ms |
+| Four times the area | about 550 | 0.2 ms |
+| Four times the area, crowded | 3,400 to 3,800 | 2.0 ms |
+
+A step has 33 ms to spend. Phone numbers are still needed: that is what milestone 1 is for.
+
+## Determinism
+
+The sim uses only its own seeded generator and `libm`, so the same seed and inputs give the same world. A test checks this. Floating point should also agree between processors, but that is not tested yet. Test it before relying on server replays.
 
 ## Saves
 
@@ -52,12 +61,6 @@ The prototype uses Three.js 0.147 and its older colour handling. Port on 0.147 f
 - Sync merges by keeping the best result for each level, so two devices never erase each other's stars.
 - A half-played level is saved on the device only.
 
-## Quality tiers
+## Quality
 
-| Tier | Pixel ratio | Shadows | Grass |
-| --- | --- | --- | --- |
-| High | up to 2 | yes | yes |
-| Medium | 1.25 | yes | yes |
-| Low | 1 | no | no |
-
-The prototype already steps down when frames are slow. Add a manual setting and remember it.
+Still to build: a quality setting that lowers render scale and turns shadows off on weak phones. Decide the steps from milestone 1 results.

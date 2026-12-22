@@ -87,7 +87,7 @@ Five chapters of six levels. Each chapter teaches one part of how the world work
 
 `rngSeed` makes a level play out the same way every time for the same actions, so a loss is always the player's to fix.
 
-Condition types to build: `population`, `totalPopulation`, `plantCover`, `geneAverage`, `generation`, `season`, `elapsed`, `eaten`, `reached`, `sick`, `immuneShare`, `rescued`, `willLeft`, `deaths`. `deaths` needs the sim to record a cause of death, which the prototype does not do yet.
+Condition types to build: `population`, `totalPopulation`, `plantCover`, `geneAverage`, `generation`, `season`, `elapsed`, `eaten`, `reached`, `sick`, `immuneShare`, `rescued`, `willLeft`, `deaths`. `deaths` needs the sim to record a cause of death, which the Rust sim already does.
 
 ## Level checks
 

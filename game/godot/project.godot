@@ -1,0 +1,43 @@
+config_version=5
+
+[application]
+config/name="Multiverse"
+config/description="A living world you can step into."
+config/version="0.1.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.11, 0.067, 0.094, 1)
+boot_splash/show_image=false
+
+[display]
+window/size/viewport_width=400
+window/size/viewport_height=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=6
+window/energy_saving/keep_screen_on=true
+
+[input_devices]
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/directional_shadow/size.mobile=1024
+lights_and_shadows/directional_shadow/size=2048
+
+[shader_globals]
+bend_warp={
+"type": "float",
+"value": 0.0
+}
+bend_focus={
+"type": "float",
+"value": 500.0
+}
+world_time={
+"type": "float",
+"value": 0.0
+}

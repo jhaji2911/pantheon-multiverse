@@ -23,7 +23,7 @@ New apps must target Android 16 (API level 36) or higher. https://support.google
 
 ## Windows
 
-- [ ] Tauri installer
+- [ ] Godot Windows export and an installer
 - [ ] Code signing, or the Microsoft Store, so Windows does not warn players
 - [ ] Optional: itch.io or Steam
 
@@ -35,7 +35,7 @@ New apps must target Android 16 (API level 36) or higher. https://support.google
 - [ ] TestFlight before release
 - [ ] macOS: Mac App Store, or signed and notarised for direct download
 
-Apple can reject apps that feel like a wrapped website. Answer that with offline play, haptics, proper safe areas and no browser-like screens.
+Apple expects a finished app: offline play, proper safe areas and no placeholder screens.
 
 ## Only Nishant can do these
 

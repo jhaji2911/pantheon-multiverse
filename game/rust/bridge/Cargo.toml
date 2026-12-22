@@ -1,0 +1,13 @@
+[package]
+name = "bridge"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Lets Godot drive the sim and draw it."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+sim = { path = "../sim" }
+godot = { version = "=0.5.6", features = ["api-4-7"] }

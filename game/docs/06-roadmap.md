@@ -4,16 +4,18 @@ Work top to bottom. A milestone is finished when its "done" line is true.
 
 ## Milestone 1: Prove it runs on a phone
 
-- [ ] Vite and TypeScript project in `game/`
-- [ ] Port sim, renderer and controls from the prototype
-- [ ] Seeded random numbers and a determinism test
-- [ ] Spatial grid for neighbour search
-- [ ] Capacitor Android build installed on a real mid-range phone
+- [x] Port the sim to Rust, with seeded random numbers and tests
+- [x] Spatial grid for neighbour search
+- [x] Native renderer, touch controls and a chase camera in Godot
+- [x] Stress test built into the app
+- [ ] Android APK built by GitHub Actions
+- [ ] 15 minute stress test on a real mid-range phone
 
-**Done:** 30 fps with 250 creatures for 15 minutes on that phone. If not after tuning, stop and decide on Godot 4.
+**Done:** the stress test says PASS on that phone, meaning 1,000 creatures and no minute below 30 fps. If it fails, lower the render scale, then shadows, then plant count, and test again.
 
 ## Milestone 2: Make it a game
 
+- [ ] Bring over from the web version: species senses, law sliders, powers, rewind, split timelines
 - [ ] Level loader, conditions, win and lose screens, stars
 - [ ] Will, costs and earning it back
 - [ ] Chapter 1, all six levels, with teaching built in
@@ -49,7 +51,7 @@ Work top to bottom. A milestone is finished when its "done" line is true.
 
 ## Milestone 6: Windows, iOS, macOS
 
-- [ ] Tauri builds, desktop layout, keyboard play
+- [ ] Godot desktop exports, desktop layout, keyboard play
 - [ ] iOS build, TestFlight, App Store
 
 ## Open decisions

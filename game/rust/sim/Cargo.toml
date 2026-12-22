@@ -1,0 +1,9 @@
+[package]
+name = "sim"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The living world. No engine, no clock, no I/O."
+
+[dependencies]
+libm = "0.2"

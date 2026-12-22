@@ -6,9 +6,11 @@ Level-based ecosystem game for Android, iOS, macOS and Windows. Read `docs/06-ro
 
 - Everything for the game lives in `game/`. Do not change the Rust engine (`crates/`), `minds/`, `observatory/` or the `gh-pages` branch for game work.
 - `../simulator/index.html` is the prototype to port from. Leave it working.
-- The simulation (`src/sim`) never imports Three.js, the DOM, Supabase or a native plugin. It must run in Node.
-- No `Math.random()`, `Date.now()` or frame time in `src/sim`. Use the seeded generator and the fixed 1/30 s step.
-- Levels are data in `src/levels`, not code. A new level should not need a new `if`.
+- Game rules live in `rust/sim`. It never depends on Godot, the clock, files or the network.
+- No randomness in `sim` except the world's own `Rng`, and no `f32` trig methods: use `libm` so every platform agrees.
+- `rust/bridge` only translates. If you are writing a rule there, it belongs in `sim`.
+- `ground.gdshader` and `sim::terrain::paint` draw the same biomes. Change them together.
+- Levels are data, not code. A new level should not need a new `if`.
 - The game is fully playable offline. The network only syncs.
 - Never commit secrets: no signing keys, keystores, service-role keys or `.env`. The Supabase publishable (anon) key may ship in the app because row level security protects the data.
 - Every table gets row level security in the same migration that creates it.
@@ -20,18 +22,23 @@ Level-based ecosystem game for Android, iOS, macOS and Windows. Read `docs/06-ro
 - Run a migration against the live database
 - Settle anything listed under "Open decisions" in the roadmap
 
-## Check before saying it works
+## Commands
 
-- `npm test` runs the sim, including the determinism test
-- `npm run balance` plays every level headlessly and reports whether it can be won
-- For rendering or touch changes, try a real mid-range Android phone. A desktop browser proves little.
+Godot 4.7.2 and a stable Rust toolchain.
 
-These commands arrive with milestone 1.
+```sh
+cd game/rust && cargo test --release                       # sim rules and determinism
+cargo run --release --example bench                        # step time as worlds fill
+cargo build --release && cp target/release/libbridge.so ../godot/bin/   # .dll or .dylib elsewhere
+godot --path ../godot                                      # play
+godot --path ../godot -- --shots                           # drive by touch, save pictures to user://
+```
 
-## Known facts about the prototype
+Pushing to `game` builds an Android APK: see `.github/workflows/game-android.yml`. For rendering or touch changes, try a real mid-range Android phone. A desktop proves little.
+
+## Known facts about the web prototype
 
 - World: 1280 units square, wraps at the edges. Terrain 512x512, plants 40x40 cells.
 - Time: `DAY` = 12 s, `YEAR` = 96 s. `u.year` holds seconds, despite its name.
-- Creatures are capped near 330 per world. Neighbour search is O(n^2), so fix that before raising the cap.
 - Heritable genes: `m` size, `v` speed, `se` senses, `tp` preferred temperature.
 - `restore()` in the prototype rewinds a world from a snapshot. Reuse it for level retry.
